@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>单词卡片 · 记忆挑战</title>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root{
+    --primary:#6c5ce7;
+    --primary-d:#5a4bd1;
+    --new:#00b894;
+    --new-d:#00a383;
+    --seen:#0984e3;
+    --seen-d:#0773c4;
+    --danger:#ff6b6b;
+    --warn:#ffa502;
+    --ink:#2d3436;
+    --muted:#7f8c8d;
+    --line:#ececf5;
+    --card-shadow:0 10px 30px rgba(54,50,93,.18);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#a18cd1 0%,#7ec8e3 100%);
+    background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+  }
+  #root{min-height:100%;}
+  .app{
+    max-width:480px;margin:0 auto;min-height:100vh;
+    display:flex;flex-direction:column;position:relative;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ===== 通用 ===== */
+  .screen{flex:1;display:flex;flex-direction:column;padding:20px 18px 26px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;}
+  .pill{background:rgba(255,255,255,.55);backdrop-filter:blur(6px);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--ink);}
+  .lives{display:flex;gap:5px;align-items:center;}
+
+  .btn{
+    border:none;cursor:pointer;font-family:inherit;font-weight:700;
+    border-radius:16px;color:#fff;transition:transform .08s ease, box-shadow .2s ease, filter .2s;
+    box-shadow:0 6px 16px rgba(0,0,0,.12);
+  }
+  .btn:active{transform:translateY(2px) scale(.99);}
+  .btn-ghost{background:rgba(255,255,255,.7);color:var(--ink);box-shadow:none;}
+
+  /* ===== 开始页 ===== */
+  .start-wrap{justify-content:center;align-items:center;text-align:center;}
+  .logo{font-size:clamp(30px,8vw,42px);font-weight:800;letter-spacing:1px;color:#fff;text-shadow:0 4px 14px rgba(108,92,231,.4);}
+  .logo .dot{color:#ffeaa7;}
+  .subtitle{color:rgba(255,255,255,.92);margin-top:8px;font-size:15px;}
+  .lib-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:32px 0 18px;width:100%;}
+  .lib-card{
+    background:#fff;border-radius:20px;padding:22px 14px;cursor:pointer;
+    box-shadow:var(--card-shadow);text-align:center;transition:transform .15s, box-shadow .2s;
+    border:2px solid transparent;
+  }
+  .lib-card:active{transform:scale(.97);}
+  .lib-card .emoji{font-size:34px;line-height:1;margin-bottom:10px;}
+  .lib-card .name{font-size:16px;font-weight:800;}
+  .lib-card .desc{font-size:12px;color:var(--muted);margin-top:5px;}
+  .rule-box{background:rgba(255,255,255,.85);border-radius:16px;padding:14px 16px;font-size:13px;line-height:1.7;color:#555;width:100%;text-align:left;}
+  .rule-box b{color:var(--primary);}
+
+  /* ===== 游戏页 ===== */
+  .game-wrap{justify-content:space-between;}
+  .hud{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.6);border-radius:16px;padding:10px 14px;}
+  .hud .label{font-size:11px;color:var(--muted);font-weight:600;}
+  .hud .value{font-size:18px;font-weight:800;}
+  .score-pill{display:flex;flex-direction:column;align-items:center;}
+  .lives-pill{display:flex;flex-direction:column;align-items:center;gap:4px;}
+
+  .card-stage{flex:1;display:flex;align-items:center;justify-content:center;padding:18px 0 8px;}
+  .card-scene{width:100%;perspective:1400px;}
+  .card{
+    position:relative;width:100%;height:clamp(260px,40vh,360px);cursor:pointer;
+    transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,.2,.2,1);
+  }
+  .card.flipped{transform:rotateY(180deg);}
+  .card-face{
+    position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:#fff;box-shadow:var(--card-shadow);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:24px;text-align:center;overflow:hidden;
+  }
+  .card-front .word{font-size:clamp(34px,9vw,52px);font-weight:800;letter-spacing:.5px;color:var(--ink);word-break:break-word;}
+  .card-front .hint{margin-top:14px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .card-front .hint svg{width:15px;height:15px;}
+  .card-back{transform:rotateY(180deg);background:linear-gradient(160deg,#ffffff 0%,#f3f0ff 100%);}
+  .card-back .b-word{font-size:clamp(30px,8vw,44px);font-weight:800;color:var(--primary);}
+  .card-back .b-meaning{font-size:clamp(18px,5vw,22px);font-weight:600;margin-top:10px;color:var(--ink);}
+  .speak-btn{
+    margin-top:20px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+    background:var(--primary);color:#fff;border:none;border-radius:999px;padding:10px 18px;
+    font-size:14px;font-weight:700;font-family:inherit;box-shadow:0 6px 14px rgba(108,92,231,.4);
+  }
+  .speak-btn:active{transform:scale(.96);}
+  .speak-btn svg{width:16px;height:16px;}
+
+  .badge-new{position:absolute;top:16px;left:16px;font-size:11px;font-weight:800;color:#fff;background:var(--new);padding:4px 10px;border-radius:999px;letter-spacing:1px;}
+
+  .feedback{position:absolute;inset:0;border-radius:24px;pointer-events:none;transition:box-shadow .2s, background .2s;}
+  .feedback.correct{box-shadow:0 0 0 4px var(--new) inset, var(--card-shadow);}
+  .feedback.wrong{box-shadow:0 0 0 4px var(--danger) inset, var(--card-shadow);background:rgba(255,107,107,.06);}
+  .shake{animation:shake .4s;}
+  @keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-5px);}80%{transform:translateX(5px);}}
+  .pop{animation:pop .35s;}
+  @keyframes pop{0%{transform:scale(.9);opacity:0;}100%{transform:scale(1);opacity:1;}}
+
+  .answer-row{display:flex;gap:14px;margin-top:8px;}
+  .answer-row .btn{flex:1;padding:18px 0;font-size:17px;letter-spacing:1px;display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .answer-row .btn small{font-size:11px;font-weight:600;opacity:.85;}
+  .btn-new{background:var(--new);}
+  .btn-seen{background:var(--seen);}
+  .answer-row .btn:disabled{filter:grayscale(.3) brightness(.95);opacity:.6;}
+  .instr{text-align:center;font-size:12.5px;color:rgba(255,255,255,.92);margin-top:12px;font-weight:600;}
+
+  /* ===== 结算页 ===== */
+  .result-wrap{justify-content:flex-start;}
+  .result-hero{background:rgba(255,255,255,.9);border-radius:24px;padding:24px 18px;text-align:center;box-shadow:var(--card-shadow);}
+  .result-hero .tag{font-size:13px;color:var(--muted);font-weight:600;}
+  .result-hero .score-big{font-size:64px;font-weight:800;line-height:1;color:var(--primary);margin:6px 0 2px;}
+  .result-hero .score-unit{font-size:14px;color:var(--muted);font-weight:600;}
+  .beat-line{margin-top:12px;font-size:13px;color:#555;font-weight:600;}
+  .beat-line b{color:var(--primary);}
+  .stat-row{display:flex;gap:12px;margin-top:16px;}
+  .stat-card{flex:1;background:#fff;border-radius:16px;padding:12px 8px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.06);}
+  .stat-card .v{font-size:20px;font-weight:800;}
+  .stat-card .k{font-size:11px;color:var(--muted);margin-top:2px;}
+  .stat-card.you .v{color:var(--primary);}
+  .stat-card.avg .v{color:var(--warn);}
+  .stat-card.max .v{color:var(--danger);}
+
+  .chart-card{background:rgba(255,255,255,.92);border-radius:20px;padding:16px 14px 12px;margin-top:16px;box-shadow:var(--card-shadow);}
+  .chart-card .title{font-size:14px;font-weight:800;margin-bottom:4px;}
+  .chart-card .sub{font-size:11px;color:var(--muted);margin-bottom:12px;}
+  .chart{position:relative;height:170px;display:flex;align-items:flex-end;gap:3px;padding:0 2px;border-bottom:1px solid var(--line);}
+  .bar{flex:1;background:#cdd5f7;border-radius:5px 5px 0 0;min-height:3px;transition:height .4s;}
+  .bar.you{background:var(--primary);}
+  .marker{position:absolute;top:-4px;bottom:0;width:0;border-left:2px dashed;pointer-events:none;}
+  .marker .lab{position:absolute;top:-18px;transform:translateX(-50%);font-size:10px;font-weight:800;white-space:nowrap;padding:1px 5px;border-radius:6px;color:#fff;}
+  .marker.avg{border-color:var(--warn);}.marker.avg .lab{background:var(--warn);}
+  .marker.max{border-color:var(--danger);}.marker.max .lab{background:var(--danger);}
+  .marker.you{border-left:3px solid var(--primary);}.marker.you .lab{background:var(--primary);}
+  .x-axis{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:4px;padding:0 2px;}
+  .legend{display:flex;gap:14px;justify-content:center;margin-top:12px;flex-wrap:wrap;}
+  .legend span{font-size:11px;color:#555;display:flex;align-items:center;gap:5px;font-weight:600;}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+
+  .result-actions{display:flex;gap:12px;margin-top:18px;}
+  .result-actions .btn{flex:1;padding:15px 0;font-size:15px;}
+  .btn-primary{background:var(--primary);}
+  .quit-btn{position:absolute;top:18px;right:18px;background:rgba(255,255,255,.7);border:none;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px;color:var(--ink);display:flex;align-items:center;justify-content:center;z-index:5;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/plain" id="app-source">
+const { useState, useRef, useEffect, useMemo } = React;
+
+/* ============ 词库数据 ============ */
+const LIBRARIES = {
+  primary: {
+    name:'小学', emoji:'🎒', desc:'基础启蒙词汇',
+    words:[
+      {word:'apple',meaning:'苹果'},{word:'book',meaning:'书'},{word:'cat',meaning:'猫'},
+      {word:'water',meaning:'水'},{word:'school',meaning:'学校'},{word:'friend',meaning:'朋友'},
+      {word:'happy',meaning:'快乐的'},{word:'house',meaning:'房子'},{word:'milk',meaning:'牛奶'},
+      {word:'bread',meaning:'面包'},{word:'teacher',meaning:'老师'},{word:'student',meaning:'学生'},
+      {word:'color',meaning:'颜色'},{word:'family',meaning:'家庭'},{word:'garden',meaning:'花园'},
+      {word:'window',meaning:'窗户'},{word:'pencil',meaning:'铅笔'},{word:'morning',meaning:'早晨'},
+      {word:'evening',meaning:'傍晚'},{word:'summer',meaning:'夏天'},{word:'winter',meaning:'冬天'},
+      {word:'river',meaning:'河流'},{word:'bridge',meaning:'桥'},{word:'rabbit',meaning:'兔子'}
+    ]
+  },
+  cet: {
+    name:'四六级', emoji:'📚', desc:'大学应试核心',
+    words:[
+      {word:'abandon',meaning:'放弃'},{word:'benefit',meaning:'益处'},{word:'capable',meaning:'有能力的'},
+      {word:'enhance',meaning:'提高'},{word:'generate',meaning:'产生'},{word:'hesitant',meaning:'犹豫的'},
+      {word:'implement',meaning:'实施'},{word:'jeopardize',meaning:'危及'},{word:'legitimate',meaning:'合法的'},
+      {word:'manipulate',meaning:'操纵'},{word:'negotiate',meaning:'谈判'},{word:'obstacle',meaning:'障碍'},
+      {word:'prominent',meaning:'杰出的'},{word:'qualify',meaning:'使具备资格'},{word:'reluctant',meaning:'不情愿的'},
+      {word:'sincere',meaning:'真诚的'},{word:'tolerate',meaning:'容忍'},{word:'unique',meaning:'独特的'},
+      {word:'vague',meaning:'模糊的'},{word:'withdraw',meaning:'撤退'},{word:'yield',meaning:'屈服；产出'},
+      {word:'abundant',meaning:'丰富的'},{word:'deliberate',meaning:'深思熟虑的'},{word:'feasible',meaning:'可行的'}
+    ]
+  },
+  ielts: {
+    name:'雅思', emoji:'🌍', desc:'学术高阶词汇',
+    words:[
+      {word:'acquisition',meaning:'习得'},{word:'contemporary',meaning:'当代的'},{word:'discrepancy',meaning:'差异'},
+      {word:'ephemeral',meaning:'短暂的'},{word:'fluctuation',meaning:'波动'},{word:'rigorous',meaning:'严密的'},
+      {word:'sustainable',meaning:'可持续的'},{word:'ambiguous',meaning:'模棱两可的'},{word:'coherent',meaning:'连贯的'},
+      {word:'demographic',meaning:'人口统计的'},{word:'empirical',meaning:'经验主义的'},{word:'fundamental',meaning:'基础的'},
+      {word:'hypothesis',meaning:'假设'},{word:'inference',meaning:'推断'},{word:'latitude',meaning:'纬度'},
+      {word:'mitigation',meaning:'缓解'},{word:'notion',meaning:'概念'},{word:'paradigm',meaning:'范式'},
+      {word:'prevalent',meaning:'普遍的'},{word:'resilient',meaning:'有韧性的'},{word:'scrutiny',meaning:'审查'},
+      {word:'tedious',meaning:'单调乏味的'},{word:'unprecedented',meaning:'史无前例的'},{word:'vivid',meaning:'生动的'}
+    ]
+  },
+  daily: {
+    name:'日常', emoji:'☕', desc:'生活高频词',
+    words:[
+      {word:'coffee',meaning:'咖啡'},{word:'subway',meaning:'地铁'},{word:'weekend',meaning:'周末'},
+      {word:'shopping',meaning:'购物'},{word:'weather',meaning:'天气'},{word:'breakfast',meaning:'早餐'},
+      {word:'traffic',meaning:'交通'},{word:'phone',meaning:'手机'},{word:'internet',meaning:'互联网'},
+      {word:'vacation',meaning:'假期'},{word:'movie',meaning:'电影'},{word:'restaurant',meaning:'餐厅'},
+      {word:'exercise',meaning:'锻炼'},{word:'laundry',meaning:'洗衣'},{word:'grocery',meaning:'杂货'},
+      {word:'appointment',meaning:'预约'},{word:'password',meaning:'密码'},{word:'delivery',meaning:'配送'},
+      {word:'receipt',meaning:'收据'},{word:'schedule',meaning:'日程'},{word:'neighbor',meaning:'邻居'},
+      {word:'umbrella',meaning:'雨伞'},{word:'battery',meaning:'电池'},{word:'station',meaning:'车站'}
+    ]
+  }
+};
+
+/* 同词库"其他玩家"分数的统计画像（用于结算分布对比） */
+const STATS = {
+  primary:{avg:16,max:42,std:8,seed:101},
+  cet:{avg:11,max:30,std:6,seed:202},
+  ielts:{avg:7,max:24,std:5,seed:303},
+  daily:{avg:14,max:36,std:7,seed:404}
+};
+
+/* ============ 工具函数 ============ */
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function speak(word){
+  if(!('speechSynthesis' in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(word);
+    u.lang='en-GB'; u.rate=0.9; u.pitch=1;
+    const vs=window.speechSynthesis.getVoices();
+    const v=vs.find(x=>x.lang==='en-GB')||vs.find(x=>x.lang&&x.lang.startsWith('en'));
+    if(v) u.voice=v;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function buildChart(key,yourScore){
+  const st=STATS[key];
+  const rng=mulberry32(st.seed*99991+7);
+  const scores=[];
+  for(let i=0;i<150;i++){
+    const u=Math.max(1e-9,rng()),v=rng();
+    const z=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+    let s=Math.round(st.avg+z*st.std);
+    if(s<0) s=0;
+    scores.push(s);
+  }
+  scores.push(st.max);
+  const avg=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
+  const max=Math.max.apply(null,scores);
+  const chartMax=Math.max(max,yourScore);
+  const numBins=12;
+  const binWidth=Math.max(1,Math.ceil(chartMax/numBins));
+  const bins=new Array(numBins).fill(0);
+  scores.forEach(s=>{ const idx=Math.min(numBins-1,Math.floor(s/binWidth)); bins[idx]++; });
+  const yourBin=Math.min(numBins-1,Math.floor(yourScore/binWidth));
+  const maxCount=Math.max.apply(null,bins.concat([1]));
+  const beatPct=Math.round(scores.filter(s=>s<yourScore).length/scores.length*100);
+  return {avg,max,bins,binWidth,numBins,yourBin,maxCount,beatPct,chartMax,scores};
+}
+
+/* ============ 图标 ============ */
+const IconFlip=()=>(<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>);
+const IconSpeak=()=>(<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 0 1 0 8" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round"/></svg>);
+const Heart=({filled})=>(<svg width="22" height="22" viewBox="0 0 24 24" fill={filled?'#ff6b6b':'#dfe4ea'} stroke={filled?'#ff5252':'#c8ccd6'} strokeWidth="1.5"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2 5 5.5 5c2 0 3.3 1.1 4.5 2.7C11.2 6.1 12.5 5 14.5 5 18 5 19.6 8.4 18 11.7 15.5 16.4 12 21 12 21z"/></svg>);
+
+/* ============ 开始页 ============ */
+function StartScreen({onStart}){
+  return (
+    <div className="screen start-wrap">
+      <div className="logo">单词卡片<span className="dot">.</span></div>
+      <div className="subtitle">记忆挑战 · 见过还是没见过？</div>
+      <div className="lib-grid">
+        {Object.keys(LIBRARIES).map(k=>{
+          const L=LIBRARIES[k];
+          return (
+            <div className="lib-card" key={k} onClick={()=>onStart(k)}>
+              <div className="emoji">{L.emoji}</div>
+              <div className="name">{L.name}</div>
+              <div className="desc">{L.desc}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="rule-box">
+        <div>玩法规则</div>
+        <div style={{marginTop:6}}>· 初始生命值 <b>5</b>，选错扣 1，扣完即止</div>
+        <div>· 判断单词本轮是否<b>见过</b>，选对 +1 分</div>
+        <div>· 点击卡片可翻面查看释义与读音（每轮仅 1 次）</div>
+        <div>· 选错时自动翻面，强制记忆 2 秒</div>
+      </div>
+    </div>
+  );
+}
+
+/* ============ 卡片 ============ */
+function Card({card,flipped,onFlip,feedback,shake,pop}){
+  if(!card) return null;
+  return (
+    <div className="card-scene">
+      <div className={`card ${flipped?'flipped':''} ${shake?'shake':''} ${pop?'pop':''}`} onClick={onFlip}>
+        <div className="card-face card-front">
+          {card.isNew && !flipped && <span className="badge-new">NEW WORD</span>}
+          <div className="word">{card.word}</div>
+          <div className="hint"><IconFlip/> 点击卡片查看释义</div>
+          <div className={`feedback ${feedback||''}`}></div>
+        </div>
+        <div className="card-face card-back">
+          <div className="b-word">{card.word}</div>
+          <div className="b-meaning">{card.meaning}</div>
+          <button className="speak-btn" onClick={(e)=>{e.stopPropagation();speak(card.word);}}>
+            <IconSpeak/> 英音朗读
+          </button>
+          <div className={`feedback ${feedback||''}`}></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============ 游戏页 ============ */
+function GameScreen({library,onGameOver,onHome}){
+  const [lives,setLives]=useState(5);
+  const [score,setScore]=useState(0);
+  const [round,setRound]=useState(1);
+  const [card,setCard]=useState(null);
+  const [flipped,setFlipped]=useState(false);
+  const [hasFlipped,setHasFlipped]=useState(false);
+  const [locked,setLocked]=useState(false);
+  const [feedback,setFeedback]=useState(null);
+  const [shake,setShake]=useState(false);
+  const [pop,setPop]=useState(true);
+
+  const newQueueRef=useRef([]);
+  const seenRef=useRef([]);
+  const lastIdRef=useRef(null);
+
+  // 预载语音列表
+  useEffect(()=>{ try{ window.speechSynthesis.getVoices(); }catch(e){} },[]);
+
+  function drawNextCard(){
+    const seen=seenRef.current, queue=newQueueRef.current;
+    let useRepeat=false;
+    if(seen.length>0){
+      if(queue.length===0) useRepeat=true;
+      else{
+        const p=Math.min(0.55, seen.length/(seen.length+5));
+        useRepeat=Math.random()<p;
+      }
+    }
+    if(useRepeat){
+      let pick,tries=0;
+      do{ pick=seen[Math.floor(Math.random()*seen.length)]; tries++; }
+      while(pick.word===lastIdRef.current && seen.length>1 && tries<8);
+      lastIdRef.current=pick.word;
+      return {...pick, isNew:false};
+    }else{
+      const w=queue.shift();
+      seen.push(w);
+      lastIdRef.current=w.word;
+      return {...w, isNew:true};
+    }
+  }
+
+  function nextCard(){
+    const c=drawNextCard();
+    setCard(c);
+    setFlipped(false);
+    setHasFlipped(false);
+    setLocked(false);
+    setPop(true);
+    setRound(r=>r+1);
+    setTimeout(()=>setPop(false),350);
+  }
+
+  // 初始化
+  useEffect(()=>{
+    newQueueRef.current=LIBRARIES[library.key].words.map(w=>({...w}));
+    seenRef.current=[];
+    lastIdRef.current=null;
+    setLives(5); setScore(0); setRound(1);
+    const c=drawNextCard();
+    setCard(c);
+    setPop(false);
+    // eslint-disable-next-line
+  },[]);
+
+  function handleFlip(){
+    if(locked||hasFlipped||flipped) return;
+    setHasFlipped(true);
+    setFlipped(true);
+  }
+
+  function handleAnswer(choice){
+    if(locked||!card) return;
+    setLocked(true);
+    const correct=(card.isNew && choice==='new') || (!card.isNew && choice==='seen');
+    if(correct){
+      setFeedback('correct');
+      setScore(s=>s+1);
+      setTimeout(()=>{ setFeedback(null); nextCard(); },550);
+    }else{
+      setFeedback('wrong');
+      setShake(true);
+      setFlipped(true); // 自动翻面，强制展示
+      const newLives=lives-1;
+      setLives(newLives);
+      setTimeout(()=>{
+        setShake(false);
+        setFeedback(null);
+        if(newLives<=0){
+          onGameOver(score+0); // 注意：score 此时尚未包含本轮（本轮是错的，不加分）
+          // 结算分数即当前 score（错误不加分）
+        }else{
+          nextCard();
+        }
+      },2000);
+    }
+  }
+
+  const livesArr=[0,1,2,3,4];
+
+  return (
+    <div className="screen game-wrap" style={{position:'relative'}}>
+      <button className="quit-btn" onClick={onHome} aria-label="退出">✕</button>
+      <div className="hud">
+        <div className="lives-pill">
+          <span className="label">生命值</span>
+          <div className="lives">{livesArr.map(i=><Heart key={i} filled={i<lives}/>)}</div>
+        </div>
+        <div className="pill">{library.emoji} {library.name}</div>
+        <div className="score-pill">
+          <span className="label">分数</span>
+          <span className="value">{score}</span>
+        </div>
+      </div>
+
+      <div className="card-stage">
+        <Card card={card} flipped={flipped} onFlip={handleFlip}
+              feedback={feedback} shake={shake} pop={pop}/>
+      </div>
+
+      <div>
+        <div className="answer-row">
+          <button className="btn btn-new" disabled={locked} onClick={()=>handleAnswer('new')}>
+            NEW<small>没见过</small>
+          </button>
+          <button className="btn btn-seen" disabled={locked} onClick={()=>handleAnswer('seen')}>
+            SEEN<small>见过</small>
+          </button>
+        </div>
+        <div className="instr">判断你「本轮」是否见过这个单词</div>
+      </div>
+    </div>
+  );
+}
+
+/* ============ 结算页 ============ */
+function ResultScreen({score,library,onRestart,onHome}){
+  const d=useMemo(()=>buildChart(library.key,score),[library.key,score]);
+  const pos=v=>Math.min(100,Math.max(0,(v/d.chartMax)*100));
+
+  return (
+    <div className="screen result-wrap">
+      <div className="result-hero">
+        <div className="tag">本轮成绩 · {library.emoji} {library.name}</div>
+        <div className="score-big">{score}</div>
+        <div className="score-unit">个正确回合</div>
+        <div className="beat-line">你击败了同词库 <b>{d.beatPct}%</b> 的玩家</div>
+        <div className="stat-row">
+          <div className="stat-card you"><div className="v">{score}</div><div className="k">你的分数</div></div>
+          <div className="stat-card avg"><div className="v">{d.avg}</div><div className="k">平均分数</div></div>
+          <div className="stat-card max"><div className="v">{d.max}</div><div className="k">最高分数</div></div>
+        </div>
+      </div>
+
+      <div className="chart-card">
+        <div className="title">分数分布对比</div>
+        <div className="sub">同词库玩家得分分布（柱状）与你的位置</div>
+        <div className="chart">
+          {d.bins.map((c,i)=>(
+            <div className={`bar ${i===d.yourBin?'you':''}`} key={i}
+                 style={{height:((c/d.maxCount)*100)+'%'}}></div>
+          ))}
+          <div className="marker you" style={{left:pos(score)+'%'}}>
+            <span className="lab">你 {score}</span>
+          </div>
+          <div className="marker avg" style={{left:pos(d.avg)+'%'}}>
+            <span className="lab">均 {d.avg}</span>
+          </div>
+          <div className="marker max" style={{left:pos(d.max)+'%'}}>
+            <span className="lab">高 {d.max}</span>
+          </div>
+        </div>
+        <div className="x-axis"><span>0</span><span>{d.chartMax}</span></div>
+        <div className="legend">
+          <span><i style={{background:'#6c5ce7'}}></i>你的分数</span>
+          <span><i style={{background:'#ffa502'}}></i>平均分</span>
+          <span><i style={{background:'#ff6b6b'}}></i>最高分</span>
+        </div>
+      </div>
+
+      <div className="result-actions">
+        <button className="btn btn-ghost" onClick={onHome}>换词库</button>
+        <button className="btn btn-primary" onClick={onRestart}>再来一局</button>
+      </div>
+    </div>
+  );
+}
+
+/* ============ App ============ */
+function App(){
+  const [screen,setScreen]=useState('start'); // start | game | result
+  const [library,setLibrary]=useState(null);
+  const [finalScore,setFinalScore]=useState(0);
+  const [gameKey,setGameKey]=useState(0);
+
+  function startGame(key){
+    setLibrary({key,...LIBRARIES[key]});
+    setGameKey(k=>k+1);
+    setScreen('game');
+  }
+  function gameOver(score){
+    setFinalScore(score);
+    setScreen('result');
+  }
+  function restart(){
+    setGameKey(k=>k+1);
+    setScreen('game');
+  }
+  function home(){ setScreen('start'); }
+
+  return (
+    <div className="app">
+      {screen==='start' && <StartScreen onStart={startGame}/>}
+      {screen==='game' && library &&
+        <GameScreen key={gameKey} library={library} onGameOver={gameOver} onHome={home}/>}
+      {screen==='result' && library &&
+        <ResultScreen score={finalScore} library={library} onRestart={restart} onHome={home}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script>
+  // 使用 Babel 手动转换 JSX（classic runtime，避免自动 runtime 的 import 报错）
+  (function(){
+    var src = document.getElementById('app-source').textContent;
+    var out = Babel.transform(src, { presets: [['react', { runtime: 'classic' }]] });
+    (new Function(out.code))();
+  })();
+</script>
+</body>
+</html>
