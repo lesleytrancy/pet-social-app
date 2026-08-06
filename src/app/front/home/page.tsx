@@ -91,6 +91,23 @@ export default function HomePage() {
         </span>
       </button>
 
+      {/* Word Card Game entry */}
+      <Link href="/word-game">
+        <div className="bg-gradient-to-br from-[#C9A0DC] to-[#E0BBF3] border-[3px] border-[#4A3B32] shadow-[4px_4px_0px_#4A3B32] p-4 mb-4 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_#4A3B32] transition-all flex items-center gap-3">
+          <div className="w-12 h-12 bg-white/40 border-[3px] border-white flex items-center justify-center text-2xl shrink-0">
+            🃏
+          </div>
+          <div className="flex-1">
+            <h3 className="text-white font-bold flex items-center gap-1.5">
+              单词卡片
+              <span className="text-[0.6rem] bg-white/30 px-1.5 rounded">NEW</span>
+            </h3>
+            <p className="text-white/90 text-xs mt-0.5">记单词小游戏 · 挑战你的短时记忆</p>
+          </div>
+          <span className="text-white text-lg">›</span>
+        </div>
+      </Link>
+
       {/* Check-in Card */}
       <Link href="/front/checkin">
         <div className="bg-gradient-to-br from-[#7FD8BE] to-[#A8E6CF] border-[3px] border-[#4A3B32] shadow-[4px_4px_0px_#4A3B32] p-4 mb-4 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_#4A3B32] transition-all">
